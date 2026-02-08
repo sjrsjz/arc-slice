@@ -13,6 +13,9 @@
 //!   unused tail of the old chunk becomes additional overhead.
 //! - **Deferred drops**: Elements are dropped only when the last handle for a chunk is released,
 //!   so resource reclamation does not happen per element immediately.
+//! - **Cycles with handles**: If the allocated `T` contains an `ArcSlice`/`ArcSingle` created by
+//!   the same allocator (directly or indirectly), this can form a reference cycle and prevent the
+//!   chunk from ever being freed.
 //!
 //! # Example
 //! ```
@@ -476,7 +479,7 @@ impl<T, L: IndexType, const N: usize> Allocator<T, L, N> {
 
             // 2. 使用裸指针写入，避免创建 &mut [T]
             // 获取 *mut [MaybeUninit<T>] -> *mut MaybeUninit<T>
-            let base_ptr = (*buffer.data.get()).as_mut_ptr();
+            let base_ptr = buffer.data.get() as *mut MaybeUninit<T>;
 
             for i in 0..len {
                 // init(i) 可能会 panic，但这在这里是安全的（Leak on panic）
@@ -601,7 +604,7 @@ impl<T, L: IndexType, const N: usize> Allocator<T, L, N> {
 
             // 2. 使用裸指针写入，避免创建 &mut [T]
             // 获取 *mut [MaybeUninit<T>] -> *mut MaybeUninit<T>
-            let base_ptr = (*buffer.data.get()).as_mut_ptr();
+            let base_ptr = buffer.data.get() as *mut MaybeUninit<T>;
 
             for i in 0..len {
                 // init(i) 可能会 panic，但这在这里是安全的（Leak on panic）
